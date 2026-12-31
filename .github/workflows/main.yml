@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - master
+      - work-from-build-28
 
 permissions:
   contents: read
