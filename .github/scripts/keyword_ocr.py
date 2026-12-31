@@ -152,7 +152,7 @@ base.write_text(s, encoding="utf-8")
 
 assets = app_dir / "src/main/assets/tessdata"
 for language in ("ara", "eng"):
-    trained = assets / f"${language}.traineddata"
+    trained = assets / f"{language}.traineddata"
     if not trained.exists() or trained.stat().st_size < 100_000:
         raise SystemExit(f"Missing or invalid OCR model: {trained}")
 print("Arabic/English offline OCR keyword guard applied.")
