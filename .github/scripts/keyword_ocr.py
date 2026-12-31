@@ -100,6 +100,9 @@ methods = r'''
                         } ?: return
                         ocrScope.launch {
                             try {
+                                val currentPackage = rootInActiveWindow?.packageName?.toString()
+                                if (currentPackage == packageName ||
+                                    (currentPackage != null && currentPackage != pkg)) return@launch
                                 val recognized = recognizeText(bitmap)
                                 val lower = recognized.lowercase()
                                 val matched = blockedWords.firstOrNull { lower.contains(it.lowercase()) }
@@ -169,17 +172,6 @@ if foreground_patch in s:
     s = s.replace(foreground_patch, foreground_replacement, 1)
 elif foreground_replacement not in s:
     raise SystemExit("Foreground package patch anchor not found")
-
-# Ignore OCR results if the foreground window changed or is the launcher itself.
-ocr_line = "val recognized = recognizeText(bitmap)"
-ocr_guard = """val currentPackage = rootInActiveWindow?.packageName?.toString()
-                                if (currentPackage == packageName ||
-                                    (currentPackage != null && currentPackage != pkg)) return@launch
-                                val recognized = recognizeText(bitmap)"""
-if ocr_guard not in s:
-    if ocr_line not in s:
-        raise SystemExit("OCR recognition line not found")
-    s = s.replace(ocr_line, ocr_guard, 1)
 
 if "private fun requestKeywordOcr" not in s:
     anchor = "    override fun onInterrupt() {\n"
