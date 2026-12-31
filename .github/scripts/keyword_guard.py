@@ -146,7 +146,7 @@ replacement = '''        val settings = app.settings.value
                 if (signature != lastKeywordSignature || keywordNow - lastKeywordActionAt > 1800L) {
                     lastKeywordSignature = signature
                     lastKeywordActionAt = keywordNow
-                    performGlobalAction(GLOBAL_ACTION_HOME)
+                    performGlobalAction(GLOBAL_ACTION_BACK)
                 }
                 return
             }
