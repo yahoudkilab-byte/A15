@@ -183,9 +183,10 @@ marker = "@Composable\nprivate fun MiniOption"
 if marker not in s:
     raise SystemExit("Could not find MiniOption marker")
 s = s.replace(marker, helper, 1)
-mini = s.find("@Composable\nprivate fun MiniOption")
+# Remove the old wheel-only MiniOption composable, including its parameter tail.
+mini = s.find("\\n(icon: ImageVector")
 if mini >= 0:
-    s = s[:mini]
+    s = s[:mini] + "\\n"
 src.write_text(s, encoding="utf-8")
 
 t = strings.read_text(encoding="utf-8")
