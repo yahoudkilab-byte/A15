@@ -155,4 +155,13 @@ for language in ("ara", "eng"):
     trained = assets / f"{language}.traineddata"
     if not trained.exists() or trained.stat().st_size < 100_000:
         raise SystemExit(f"Missing or invalid OCR model: {trained}")
+config = app_dir / "src/main/res/xml/accessibility_service_config.xml"
+xml = config.read_text(encoding="utf-8")
+if "android:canTakeScreenshot" not in xml:
+    xml = xml.replace(
+        "<accessibility-service",
+        '<accessibility-service\n    android:canTakeScreenshot="true"',
+        1,
+    )
+    config.write_text(xml, encoding="utf-8")
 print("Arabic/English offline OCR keyword guard applied.")
