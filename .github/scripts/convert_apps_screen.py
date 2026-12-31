@@ -1,5 +1,11 @@
 from pathlib import Path
-root = Path(__file__).resolve().parents[2]
+repo = Path(__file__).resolve().parents[2]
+settings_file = next(repo.rglob("settings.gradle.kts"), None)
+if settings_file is None:
+    settings_file = next(repo.rglob("settings.gradle"), None)
+if settings_file is None:
+    raise SystemExit("Could not locate extracted Android project")
+root = settings_file.parent
 src = root / "app/src/main/java/com/agon/app/ui/screens/AppsScreen.kt"
 strings = root / "app/src/main/java/com/agon/app/i18n/Strings.kt"
 s = src.read_text(encoding="utf-8")
