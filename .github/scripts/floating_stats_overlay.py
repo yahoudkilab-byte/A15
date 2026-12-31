@@ -101,5 +101,16 @@ if "FloatingStatsService.show(this)" not in text:
 if "FloatingStatsService.hide(this)" not in text:
     text = text.replace("            try {\n                stopForeground(true)", "            try {\n                FloatingStatsService.hide(this)\n                stopForeground(true)", 1)
     text = text.replace("        scope.cancel()\n        FloatingStatsService.hide(this)\n        super.onDestroy()", "        scope.cancel()\n        FloatingStatsService.hide(this)\n        super.onDestroy()")
+if "FloatingStatsService.show(this@MonitorService)" not in text:
+    text = text.replace(
+        "            val start = System.currentTimeMillis()\\n",
+        "            val start = System.currentTimeMillis()\\n            if (start - lastFloatingShow >= 10_000L) {\\n                FloatingStatsService.show(this@MonitorService)\\n                lastFloatingShow = start\\n            }\\n",
+        1
+    )
+    text = text.replace(
+        "        var lastNotif = 0L\\n",
+        "        var lastNotif = 0L\\n        var lastFloatingShow = 0L\\n",
+        1
+    )
 monitor.write_text(text)
 print("Floating orange coin/free-time overlay added.")
