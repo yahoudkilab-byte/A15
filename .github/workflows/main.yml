@@ -91,59 +91,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          DIR=$(find . -type f -name settings.gradle.kts -o -name settings.gradle | head -n 1 | xargs dirname)
+          SETTINGS=$(find . -type f \\( -name settings.gradle.kts -o -name settings.gradle \\) -not -path "*/.git/*" -print -quit)
+          DIR=$(dirname "$SETTINGS")
           FILE="$DIR/app/src/main/java/com/agon/app/ui/components/Wheels.kt"
-          if [ ! -f "$FILE" ]; then
-            echo "ERROR: Apps wheel source not found: $FILE"
-            exit 1
-          fi
-          python3 - "$FILE" <<'PY'
-          from pathlib import Path
-          import sys
-          p = Path(sys.argv[1])
-          s = p.read_text()
-          old = """    var size = iconPx
-    var lastRings = listOf<Int>()
-    var lastRadii = listOf<Float>()
-    repeat(14) {
-        val rings = ArrayList<Int>()
-        val radii = ArrayList<Float>()
-        var remaining = count
-        var radius = maxRadius
-        while (remaining > 0 && radius > centerRadius + size * 0.55f) {"""
-          new = """    // Scale the wheel to the available viewport. On compact/landscape screens
-    // the original fixed center radius could leave no ring at all, producing
-    // empty geometry arrays that crashed AppsScreen while indexing an item.
-    val safeRadius = max(0f, maxRadius)
-    val effectiveCenter = min(centerRadius, safeRadius * 0.30f)
-    var size = min(iconPx, max(24f, safeRadius * 0.35f))
-    var lastRings = listOf<Int>()
-    var lastRadii = listOf<Float>()
-    repeat(14) {
-        val rings = ArrayList<Int>()
-        val radii = ArrayList<Float>()
-        var remaining = count
-        var radius = safeRadius
-        while (remaining > 0 && radius > effectiveCenter + size * 0.55f) {"""
-          if old not in s:
-              raise SystemExit("Expected wheel geometry block not found; refusing unsafe edit")
-          s = s.replace(old, new, 1)
-          old2 = """    return buildGeometry(size, lastRings, lastRadii)
-}"""
-          new2 = """    // Always return arrays sized for every item. If the viewport is extremely
-    // small, place the items on a compact fallback ring rather than crashing.
-    if (lastRings.isEmpty() && count > 0) {
-        lastRings = listOf(count)
-        lastRadii = listOf(safeRadius)
-    }
-    return buildGeometry(size, lastRings, lastRadii)
-}"""
-          if old2 not in s:
-              raise SystemExit("Expected geometry return block not found; refusing unsafe edit")
-          s = s.replace(old2, new2, 1)
-          p.write_text(s)
-          print("Patched compact-screen wheel geometry safely")
-          PY
+          python3 .github/scripts/fix_apps_wheel.py "$FILE"
 
       # 5. Restore missing wallpaper drawable resources referenced by Kotlin
       - name: Repair missing wallpaper resources
