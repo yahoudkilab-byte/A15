@@ -158,8 +158,8 @@ jobs:
           create_wallpaper() {
             NAME="$1"; COLOR="$2"
             cat > "$RES/drawable/$NAME.xml" <<ICON
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="400dp" android:height="800dp" android:viewportWidth="400" android:viewportHeight="800"><path android:fillColor="$COLOR" android:pathData="M0,0h400v800h-400z"/></vector>
-ICON
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="400dp" android:height="800dp" android:viewportWidth="400" android:viewportHeight="800"><path android:fillColor="$COLOR" android:pathData="M0,0h400v800h-400z"/></vector>
+          ICON
           }
           create_wallpaper wall_aurora "#263B68"
           create_wallpaper wall_dunes "#B98254"
@@ -175,8 +175,8 @@ ICON
           mkdir -p "$RES/mipmap-anydpi"
           if ! find "$RES" -type f \( -name "ic_launcher.png" -o -name "ic_launcher.xml" \) -path "*/mipmap*" -print -quit | grep -q .; then
             cat > "$RES/mipmap-anydpi/ic_launcher.xml" <<'ICON'
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48"><path android:fillColor="#1976D2" android:pathData="M24,0A24,24 0,1 0,24 48A24,24 0,1 0,24 0"/><path android:fillColor="#FFFFFF" android:pathData="M27,8L17,25h8l-4,15 13,-20h-9l5,-12z"/></vector>
-ICON
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48"><path android:fillColor="#1976D2" android:pathData="M24,0A24,24 0,1 0,24 48A24,24 0,1 0,24 0"/><path android:fillColor="#FFFFFF" android:pathData="M27,8L17,25h8l-4,15 13,-20h-9l5,-12z"/></vector>
+          ICON
           fi
 
       - name: Detect Android project
