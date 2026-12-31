@@ -86,6 +86,13 @@ jobs:
               -not -path "./.git/*" -print0
           )
 
+      # Remove Spin Win limit setting and enforce one spin per day
+      - name: Enforce one daily Spin Win
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/set_daily_spin_once.py
+
       # Replace the Apps wheel with a standard launcher-style app list and folders
       - name: Convert Apps screen to normal app list
         shell: bash
