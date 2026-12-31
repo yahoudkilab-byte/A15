@@ -86,6 +86,13 @@ jobs:
               -not -path "./.git/*" -print0
           )
 
+      # Add a draggable translucent orange overlay with live coins and free minutes
+      - name: Add floating coins and free-time overlay
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/floating_stats_overlay.py
+
       # Remove Spin Win limit setting and enforce one spin per day
       - name: Enforce one daily Spin Win
         shell: bash
