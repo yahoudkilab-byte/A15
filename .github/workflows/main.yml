@@ -262,7 +262,7 @@ jobs:
 
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
 
-      # Temporary source snapshot for diagnosing the Apps screen crash
+      # Temporary source snapshot for diagnosing the Apps screen crash and keyword guard
       - name: Upload Android source for crash diagnosis
         uses: actions/upload-artifact@v4
         with:
