@@ -39,7 +39,7 @@ if "lastOcrRequestAt" not in s:
         raise SystemExit("Guards.kt service fields anchor not found")
     s = s.replace(anchor, anchor + fields, 1)
 
-anchor = '''        if (blockedWords.isNotEmpty()) {
+original_anchor = '''        if (blockedWords.isNotEmpty()) {
             val visibleText = try { collectText(rootInActiveWindow, 0) } catch (_: Exception) { "" }
             val lowerText = visibleText.lowercase()
             val matched = blockedWords.firstOrNull { lowerText.contains(it.lowercase()) }
@@ -55,14 +55,25 @@ anchor = '''        if (blockedWords.isNotEmpty()) {
             }
         }
 '''
-replacement = anchor + '''        if (blockedWords.isNotEmpty()) {
+guarded_anchor = original_anchor.replace(
+    "if (blockedWords.isNotEmpty()) {",
+    "if (pkg != packageName && blockedWords.isNotEmpty()) {",
+    1,
+)
+if "requestKeywordOcr(blockedWords, pkg)" not in s:
+    if original_anchor in s:
+        s = s.replace(original_anchor, guarded_anchor, 1)
+    elif guarded_anchor not in s:
+        raise SystemExit("Existing keyword matching block not found")
+    s = s.replace(
+        guarded_anchor,
+        guarded_anchor + '''        if (pkg != packageName && blockedWords.isNotEmpty()) {
             requestKeywordOcr(blockedWords, pkg)
         }
-'''
-if "requestKeywordOcr(blockedWords, pkg)" not in s:
-    if anchor not in s:
-        raise SystemExit("Existing keyword matching block not found")
-    s = s.replace(anchor, replacement, 1)
+''',
+        1,
+    )
+
 
 methods = r'''
     /** OCR supplements accessibility text for image-rendered words. Android blocks screenshots
