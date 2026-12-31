@@ -1,6 +1,6 @@
 
 name: Meferes Coins Android APK
-# OCR patch order fix
+# OCR patch order fix; keyword guard and OCR now both use BACK
 
 on:
   workflow_dispatch:
@@ -35,39 +35,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           SDK="$RUNNER_TEMP/android-sdk"
-
           mkdir -p "$SDK/cmdline-tools"
-
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
-
           sudo apt-get update
           sudo apt-get install -y curl unzip
-
-          curl -fL \
-            "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" \
-            -o "$RUNNER_TEMP/android-tools.zip"
-
+          curl -fL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$RUNNER_TEMP/android-tools.zip"
           mkdir -p "$RUNNER_TEMP/android-tools"
-
-          unzip -q "$RUNNER_TEMP/android-tools.zip" \
-            -d "$RUNNER_TEMP/android-tools"
-
-          mv "$RUNNER_TEMP/android-tools/cmdline-tools" \
-            "$SDK/cmdline-tools/latest"
-
+          unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$RUNNER_TEMP/android-tools"
+          mv "$RUNNER_TEMP/android-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
           SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
-
           yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses || true
-
-          "$SDKMANAGER" --sdk_root="$SDK" --install \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-
+          "$SDKMANAGER" --sdk_root="$SDK" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
           echo "Android SDK ready"
 
       # 4. Extract ZIP files
@@ -75,50 +56,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           while IFS= read -r -d '' ZIP; do
             DEST="${ZIP%.zip}"
+            if [ ! -d "$DEST" ]; then mkdir -p "$DEST"; unzip -oq "$ZIP" -d "$DEST"; fi
+          done < <(find . -type f -iname "*.zip" -not -path "./.git/*" -print0)
 
-            if [ ! -d "$DEST" ]; then
-              mkdir -p "$DEST"
-              unzip -oq "$ZIP" -d "$DEST"
-            fi
-          done < <(
-            find . -type f -iname "*.zip" \
-              -not -path "./.git/*" -print0
-          )
-
-      # Add a draggable translucent orange overlay with live coins and free minutes
       - name: Add floating coins and free-time overlay
         shell: bash
-        run: |
-          set -euo pipefail
-          python3 .github/scripts/floating_stats_overlay.py
+        run: python3 .github/scripts/floating_stats_overlay.py
 
-      # Remove Spin Win limit setting and enforce one spin per day
       - name: Enforce one daily Spin Win
         shell: bash
-        run: |
-          set -euo pipefail
-          python3 .github/scripts/set_daily_spin_once.py
+        run: python3 .github/scripts/set_daily_spin_once.py
 
-      # Enable saved keyword blocking through Accessibility Service
       - name: Add keyword blocking and removal fine
         shell: bash
-        run: |
-          set -euo pipefail
-          python3 .github/scripts/keyword_guard.py
+        run: python3 .github/scripts/keyword_guard.py
 
-      # Download offline Arabic and English OCR models used by the keyword guard
       - name: Prepare Arabic and English OCR models
         shell: bash
         run: |
           set -euo pipefail
           MANIFEST=$(find . -type f -path "*/src/main/AndroidManifest.xml" -not -path "*/.git/*" -not -path "*/.gradle/*" -print -quit)
-          if [ -z "$MANIFEST" ]; then
-            echo "Android manifest not found"
-            exit 1
-          fi
+          if [ -z "$MANIFEST" ]; then echo "Android manifest not found"; exit 1; fi
           ASSETS="$(dirname "$MANIFEST")/assets/tessdata"
           mkdir -p "$ASSETS"
           curl -fL --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/ara.traineddata" -o "$ASSETS/ara.traineddata"
@@ -126,28 +86,18 @@ jobs:
           test "$(stat -c%s "$ASSETS/ara.traineddata")" -gt 100000
           test "$(stat -c%s "$ASSETS/eng.traineddata")" -gt 100000
 
-      # Add offline OCR scanning for Arabic and English blocked words
       - name: Add OCR keyword detection
         shell: bash
-        run: |
-          set -euo pipefail
-          python3 .github/scripts/keyword_ocr.py
+        run: python3 .github/scripts/keyword_ocr.py
 
-      # Replace the Apps wheel with a standard launcher-style app list and folders
       - name: Convert Apps screen to normal app list
         shell: bash
-        run: |
-          set -euo pipefail
-          python3 .github/scripts/convert_apps_screen.py
+        run: python3 .github/scripts/convert_apps_screen.py
 
-      # Apply the daily free-usage credit limit and break reward
       - name: Update free usage credits
         shell: bash
-        run: |
-          set -euo pipefail
-          python3 .github/scripts/update_free_credits.py
+        run: python3 .github/scripts/update_free_credits.py
 
-      # Prevent Apps screen crash when the wheel has too little room for its normal rings
       - name: Fix Apps wheel geometry for compact screens
         shell: bash
         run: |
@@ -157,113 +107,50 @@ jobs:
           FILE="$DIR/app/src/main/java/com/agon/app/ui/components/Wheels.kt"
           python3 .github/scripts/fix_apps_wheel.py "$FILE"
 
-      # 5. Restore missing wallpaper drawable resources referenced by Kotlin
       - name: Repair missing wallpaper resources
         shell: bash
         run: |
           set -euo pipefail
-
-          MANIFEST=$(find . -type f -path "*/src/main/AndroidManifest.xml" \
-            -not -path "*/.git/*" -not -path "*/.gradle/*" -print -quit)
-          if [ -z "$MANIFEST" ]; then
-            echo "ERROR: AndroidManifest.xml not found"
-            exit 1
-          fi
-
+          MANIFEST=$(find . -type f -path "*/src/main/AndroidManifest.xml" -not -path "*/.git/*" -not -path "*/.gradle/*" -print -quit)
+          if [ -z "$MANIFEST" ]; then echo "ERROR: AndroidManifest.xml not found"; exit 1; fi
           RES="$(dirname "$MANIFEST")/res"
           mkdir -p "$RES/drawable"
-
           create_wallpaper() {
-            NAME="$1"
-            COLOR="$2"
+            NAME="$1"; COLOR="$2"
             cat > "$RES/drawable/$NAME.xml" <<ICON
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="400dp"
-              android:height="800dp"
-              android:viewportWidth="400"
-              android:viewportHeight="800">
-              <path android:fillColor="$COLOR"
-                  android:pathData="M0,0h400v800h-400z"/>
-          </vector>
-          ICON
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="400dp" android:height="800dp" android:viewportWidth="400" android:viewportHeight="800"><path android:fillColor="$COLOR" android:pathData="M0,0h400v800h-400z"/></vector>
+ICON
           }
-
           create_wallpaper wall_aurora "#263B68"
           create_wallpaper wall_dunes "#B98254"
           create_wallpaper wall_emerald "#164B43"
 
-          echo "Wallpaper drawable resources are ready"
-
-      # 6. Ensure the manifest's launcher icon resource exists
       - name: Repair missing launcher icon
         shell: bash
         run: |
           set -euo pipefail
-
-          MANIFEST=$(find . -type f -path "*/src/main/AndroidManifest.xml" \
-            -not -path "*/.git/*" -not -path "*/.gradle/*" -print -quit)
-
-          if [ -z "$MANIFEST" ]; then
-            echo "ERROR: AndroidManifest.xml not found"
-            exit 1
-          fi
-
+          MANIFEST=$(find . -type f -path "*/src/main/AndroidManifest.xml" -not -path "*/.git/*" -not -path "*/.gradle/*" -print -quit)
+          if [ -z "$MANIFEST" ]; then echo "ERROR: AndroidManifest.xml not found"; exit 1; fi
           RES="$(dirname "$MANIFEST")/res"
           mkdir -p "$RES/mipmap-anydpi"
-
-          if ! find "$RES" -type f \
-            \( -name "ic_launcher.png" -o -name "ic_launcher.xml" \) \
-            -path "*/mipmap*" -print -quit | grep -q .; then
+          if ! find "$RES" -type f \( -name "ic_launcher.png" -o -name "ic_launcher.xml" \) -path "*/mipmap*" -print -quit | grep -q .; then
             cat > "$RES/mipmap-anydpi/ic_launcher.xml" <<'ICON'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="48dp"
-              android:height="48dp"
-              android:viewportWidth="48"
-              android:viewportHeight="48">
-              <path android:fillColor="#1976D2"
-                  android:pathData="M24,0A24,24 0,1 0,24 48A24,24 0,1 0,24 0"/>
-              <path android:fillColor="#FFFFFF"
-                  android:pathData="M27,8L17,25h8l-4,15 13,-20h-9l5,-12z"/>
-          </vector>
-          ICON
-            echo "Created fallback mipmap/ic_launcher.xml"
-          else
-            echo "Launcher icon resource already exists"
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48"><path android:fillColor="#1976D2" android:pathData="M24,0A24,24 0,1 0,24 48A24,24 0,1 0,24 0"/><path android:fillColor="#FFFFFF" android:pathData="M27,8L17,25h8l-4,15 13,-20h-9l5,-12z"/></vector>
+ICON
           fi
 
-      # 7. Detect project
       - name: Detect Android project
         id: project
         shell: bash
         run: |
           set -euo pipefail
-
-          SETTINGS=$(find . -type f \
-            \( -name settings.gradle \
-            -o -name settings.gradle.kts \) \
-            -not -path "*/.git/*" \
-            -not -path "*/.gradle/*" \
-            -print -quit)
-
-          if [ -z "$SETTINGS" ]; then
-            echo "ERROR: Android project not found"
-            find . -maxdepth 5 -type f | head -200
-            exit 1
-          fi
-
+          SETTINGS=$(find . -type f \( -name settings.gradle -o -name settings.gradle.kts \) -not -path "*/.git/*" -not -path "*/.gradle/*" -print -quit)
+          if [ -z "$SETTINGS" ]; then echo "ERROR: Android project not found"; find . -maxdepth 5 -type f | head -200; exit 1; fi
           DIR=$(dirname "$SETTINGS")
-
-          if [ ! -f "$DIR/build.gradle" ] && \
-             [ ! -f "$DIR/build.gradle.kts" ]; then
-            echo "ERROR: Root build.gradle missing"
-            exit 1
-          fi
-
+          if [ ! -f "$DIR/build.gradle" ] && [ ! -f "$DIR/build.gradle.kts" ]; then echo "ERROR: Root build.gradle missing"; exit 1; fi
           echo "Project directory: $DIR"
-
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
 
-      # Temporary source snapshot for diagnosing the Apps screen crash and keyword guard
       - name: Upload Android source for crash diagnosis
         uses: actions/upload-artifact@v4
         with:
@@ -272,115 +159,60 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-      # 8. Detect Gradle version
       - name: Detect Gradle version
         id: gradle
         shell: bash
         run: |
           set -euo pipefail
-
           DIR="${{ steps.project.outputs.dir }}"
           PROP="$DIR/gradle/wrapper/gradle-wrapper.properties"
-
-          if [ ! -f "$PROP" ]; then
-            echo "ERROR: gradle-wrapper.properties missing"
-            exit 1
-          fi
-
-          VERSION=$(grep -oE \
-            'gradle-[0-9]+(\.[0-9]+)*(-bin|-all)\.zip' \
-            "$PROP" | head -n 1 | \
-            sed -E 's/gradle-//;s/-(bin|all)\.zip//')
-
-          if [ -z "$VERSION" ]; then
-            echo "ERROR: Cannot detect Gradle version"
-            exit 1
-          fi
-
+          if [ ! -f "$PROP" ]; then echo "ERROR: gradle-wrapper.properties missing"; exit 1; fi
+          VERSION=$(grep -oE 'gradle-[0-9]+(\.[0-9]+)*(-bin|-all)\.zip' "$PROP" | head -n 1 | sed -E 's/gradle-//;s/-(bin|all)\.zip//')
+          if [ -z "$VERSION" ]; then echo "ERROR: Cannot detect Gradle version"; exit 1; fi
           echo "Gradle version: $VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      # 9. Install official Gradle
       - name: Install official Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: ${{ steps.gradle.outputs.version }}
 
-      # 10. Repair Gradle Wrapper
       - name: Regenerate Gradle Wrapper
         shell: bash
         run: |
           set -euo pipefail
-
           DIR="${{ steps.project.outputs.dir }}"
           VERSION="${{ steps.gradle.outputs.version }}"
-
           cd "$DIR"
-
-          echo "Removing corrupted wrapper JAR"
-
           rm -f gradle/wrapper/gradle-wrapper.jar
-
-          # Generate wrapper using official Gradle
-          gradle wrapper \
-            --gradle-version "$VERSION" \
-            --distribution-type bin \
-            --no-daemon
-
+          gradle wrapper --gradle-version "$VERSION" --distribution-type bin --no-daemon
           chmod +x gradlew
-
-          echo "Checking wrapper JAR"
-
           jar tf gradle/wrapper/gradle-wrapper.jar >/dev/null
 
-          echo "Wrapper repaired successfully"
-
-      # 11. Verify Gradle
       - name: Verify Gradle
         shell: bash
         run: |
           set -euo pipefail
-
-          DIR="${{ steps.project.outputs.dir }}"
-          cd "$DIR"
-
+          cd "${{ steps.project.outputs.dir }}"
           ./gradlew --version
 
-      # 12. Build APK
       - name: Build Android APK
         shell: bash
         run: |
           set -euo pipefail
+          cd "${{ steps.project.outputs.dir }}"
+          ./gradlew clean assembleDebug --no-daemon --stacktrace
 
-          DIR="${{ steps.project.outputs.dir }}"
-          cd "$DIR"
-
-          ./gradlew clean assembleDebug \
-            --no-daemon \
-            --stacktrace
-
-      # 13. Collect APK
       - name: Collect APK
         shell: bash
         run: |
           set -euo pipefail
-
           DIR="${{ steps.project.outputs.dir }}"
-
           mkdir -p output
-
-          find "$DIR" -type f \
-            -path "*/build/outputs/apk/debug/*.apk" \
-            -exec cp {} output/ \;
-
-          if ! find output -name "*.apk" -print -quit | grep -q .; then
-            echo "ERROR: APK not generated"
-            exit 1
-          fi
-
+          find "$DIR" -type f -path "*/build/outputs/apk/debug/*.apk" -exec cp {} output/ \;
+          if ! find output -name "*.apk" -print -quit | grep -q .; then echo "ERROR: APK not generated"; exit 1; fi
           ls -lh output/
 
-      # 14. Upload APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
