@@ -49,7 +49,7 @@ original_anchor = '''        if (blockedWords.isNotEmpty()) {
                 if (signature != lastKeywordSignature || keywordNow - lastKeywordActionAt > 1800L) {
                     lastKeywordSignature = signature
                     lastKeywordActionAt = keywordNow
-                    performGlobalAction(GLOBAL_ACTION_HOME)
+                    performGlobalAction(GLOBAL_ACTION_BACK)
                 }
                 return
             }
@@ -112,7 +112,7 @@ methods = r'''
                                     if (signature != lastKeywordSignature || actionAt - lastKeywordActionAt > 1800L) {
                                         lastKeywordSignature = signature
                                         lastKeywordActionAt = actionAt
-                                        performGlobalAction(GLOBAL_ACTION_HOME)
+                                        performGlobalAction(GLOBAL_ACTION_BACK)
                                     }
                                 }
                             } finally {
