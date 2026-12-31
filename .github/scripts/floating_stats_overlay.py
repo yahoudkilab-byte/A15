@@ -114,3 +114,97 @@ if "FloatingStatsService.show(this@MonitorService)" not in text:
     )
 monitor.write_text(text)
 print("Floating orange coin/free-time overlay added.")
+
+
+# Request overlay permission from a visible user action and restart the panel on return.
+main = project / "java/com/agon/app/MainActivity.kt"
+src = main.read_text(encoding="utf-8")
+if "FloatingStatsService" not in src:
+    src = src.replace(
+        "import com.agon.app.service.MonitorService",
+        "import com.agon.app.service.MonitorService\nimport com.agon.app.service.FloatingStatsService",
+        1,
+    )
+if "import androidx.compose.material3.AlertDialog" not in src:
+    src = src.replace(
+        "import androidx.compose.material3.Icon",
+        "import androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.TextButton\nimport androidx.compose.material3.Icon",
+        1,
+    )
+anchor = '    val notifLauncher = rememberLauncherForActivityResult(\n        ActivityResultContracts.RequestPermission(),\n    ) { }\n'
+if "overlayPermissionLauncher" not in src:
+    addition = anchor + '''
+    var showOverlayPermissionDialog by remember {
+        mutableStateOf(!Settings.canDrawOverlays(context))
+    }
+    val overlayPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        if (Settings.canDrawOverlays(context)) {
+            showOverlayPermissionDialog = false
+            FloatingStatsService.show(context)
+        } else {
+            showOverlayPermissionDialog = false
+        }
+    }
+'''
+    if anchor not in src:
+        raise SystemExit("Notification launcher anchor not found in MainActivity")
+    src = src.replace(anchor, addition, 1)
+dialog_anchor = '    CompositionLocalProvider(LocalBridge provides bridge) {\n'
+if "السماح بالظهور فوق التطبيقات" not in src:
+    dialog = '''    if (showOverlayPermissionDialog && !Settings.canDrawOverlays(context)) {
+        AlertDialog(
+            onDismissRequest = { showOverlayPermissionDialog = false },
+            title = { Text("تفعيل الواجهة العائمة") },
+            text = { Text("اسمح للتطبيق بالظهور فوق التطبيقات الأخرى لعرض رصيد Coins والوقت المجاني أثناء استخدام التطبيقات.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    try {
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + context.packageName),
+                        )
+                        overlayPermissionLauncher.launch(intent)
+                    } catch (_: Exception) {
+                        showOverlayPermissionDialog = false
+                    }
+                }) { Text("فتح الإعدادات") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showOverlayPermissionDialog = false }) {
+                    Text("لاحقاً")
+                }
+            },
+        )
+    }
+
+'''
+    if dialog_anchor not in src:
+        raise SystemExit("MainActivity dialog insertion anchor not found")
+    src = src.replace(dialog_anchor, dialog + dialog_anchor, 1)
+main.write_text(src, encoding="utf-8")
+
+# Retry the floating panel periodically, including after permission is granted later.
+monitor = project / "java/com/agon/app/service/MonitorService.kt"
+ms = monitor.read_text(encoding="utf-8")
+if "var lastFloatingShow" not in ms:
+    ms = ms.replace("        var lastNotif = 0L\n", "        var lastNotif = 0L\n        var lastFloatingShow = 0L\n", 1)
+if "FloatingStatsService.show(this@MonitorService)" not in ms:
+    marker = "            val start = System.currentTimeMillis()\n"
+    retry = marker + """            if (start - lastFloatingShow >= 10_000L) {
+                FloatingStatsService.show(this@MonitorService)
+                lastFloatingShow = start
+            }
+"""
+    if marker not in ms:
+        raise SystemExit("MonitorService loop anchor not found")
+    ms = ms.replace(marker, retry, 1)
+if "override fun onDestroy()" in ms and "FloatingStatsService.hide(this)" not in ms.split("override fun onDestroy()",1)[1]:
+    ms = ms.replace(
+        "    override fun onDestroy() {\n        running = false\n        scope.cancel()\n",
+        "    override fun onDestroy() {\n        running = false\n        scope.cancel()\n        FloatingStatsService.hide(this)\n",
+        1,
+    )
+monitor.write_text(ms, encoding="utf-8")
+print("Overlay permission flow and service retry installed.")
