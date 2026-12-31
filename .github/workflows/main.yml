@@ -86,6 +86,13 @@ jobs:
               -not -path "./.git/*" -print0
           )
 
+      # Replace the Apps wheel with a standard launcher-style app list and folders
+      - name: Convert Apps screen to normal app list
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/convert_apps_screen.py
+
       # Prevent Apps screen crash when the wheel has too little room for its normal rings
       - name: Fix Apps wheel geometry for compact screens
         shell: bash
