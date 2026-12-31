@@ -1,7 +1,7 @@
 from pathlib import Path
 root = Path(".")
 manifest = next(root.glob("**/app/src/main/AndroidManifest.xml"))
-project = manifest.parent.parent
+project = manifest.parent
 service = project / "java/com/agon/app/service/FloatingStatsService.kt"
 service.parent.mkdir(parents=True, exist_ok=True)
 service.write_text(r'''package com.agon.app.service
@@ -100,6 +100,6 @@ if "FloatingStatsService.show(this)" not in text:
     text = text.replace("        promote()\n", "        promote()\n        FloatingStatsService.show(this)\n", 1)
 if "FloatingStatsService.hide(this)" not in text:
     text = text.replace("            try {\n                stopForeground(true)", "            try {\n                FloatingStatsService.hide(this)\n                stopForeground(true)", 1)
-    text = text.replace("        scope.cancel()\n        super.onDestroy()", "        scope.cancel()\n        FloatingStatsService.hide(this)\n        super.onDestroy()")
+    text = text.replace("        scope.cancel()\n        FloatingStatsService.hide(this)\n        super.onDestroy()", "        scope.cancel()\n        FloatingStatsService.hide(this)\n        super.onDestroy()")
 monitor.write_text(text)
 print("Floating orange coin/free-time overlay added.")
