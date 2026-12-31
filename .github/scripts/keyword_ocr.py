@@ -21,6 +21,9 @@ imports = '''import android.graphics.Bitmap
 import android.os.Build
 import com.googlecode.tesseract.android.TessBaseAPI
 import java.io.File
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 '''
 if "import com.googlecode.tesseract.android.TessBaseAPI" not in s:
     anchor = "import android.content.Intent\n"
@@ -32,6 +35,7 @@ fields = '''    private val ocrScope = CoroutineScope(SupervisorJob() + Dispatch
     @Volatile private var lastOcrRequestAt: Long = 0L
     @Volatile private var tessApi: TessBaseAPI? = null
     private val tessLock = Any()
+    @Volatile private var keywordOcrMonitorStarted = false
 '''
 anchor = '    @Volatile private var lastKeywordSignature: String = ""\n'
 if "lastOcrRequestAt" not in s:
@@ -41,8 +45,8 @@ if "lastOcrRequestAt" not in s:
 
 anchor = '''        if (blockedWords.isNotEmpty()) {
             val visibleText = try { collectText(rootInActiveWindow, 0) } catch (_: Exception) { "" }
-            val lowerText = visibleText.lowercase()
-            val matched = blockedWords.firstOrNull { lowerText.contains(it.lowercase()) }
+            val lowerText = normalizeKeywordText(visibleText)
+            val matched = blockedWords.firstOrNull { normalizeKeywordText(lowerText).contains(normalizeKeywordText(it)) }
             if (matched != null) {
                 val keywordNow = System.currentTimeMillis()
                 val signature = "$pkg:${matched.lowercase()}"
@@ -65,6 +69,44 @@ if "requestKeywordOcr(blockedWords, pkg)" not in s:
     s = s.replace(anchor, replacement, 1)
 
 methods = r'''
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        if (keywordOcrMonitorStarted) return
+        keywordOcrMonitorStarted = true
+        scope.launch {
+            while (isActive) {
+                try {
+                    val words = MeferesApp.instance.settings.value.blockedWords
+                        .split("\\n").map { it.trim() }.filter { it.isNotBlank() }
+                    val activePackage = rootInActiveWindow?.packageName?.toString()
+                    if (words.isNotEmpty() && !activePackage.isNullOrBlank() && activePackage != packageName) {
+                        requestKeywordOcr(words, activePackage)
+                    }
+                } catch (_: Exception) {
+                }
+                delay(3000L)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        ocrScope.cancel()
+        synchronized(tessLock) {
+            try { tessApi?.end() } catch (_: Exception) {}
+            tessApi = null
+        }
+        super.onDestroy()
+    }
+
+    private fun normalizeKeywordText(value: String): String =
+        value.lowercase()
+            .replace(Regex("[\\u064B-\\u065F\\u0670\\u0640]"), "")
+            .replace(Regex("[أإآ]"), "ا")
+            .replace("ى", "ي")
+            .replace(Regex("\\s+"), " ")
+
     /** OCR supplements accessibility text for image-rendered words. Android blocks screenshots
      * from secure/DRM windows; screenshot OCR requires Android 11 or newer. */
     private fun requestKeywordOcr(blockedWords: List<String>, pkg: String) {
@@ -90,8 +132,8 @@ methods = r'''
                         ocrScope.launch {
                             try {
                                 val recognized = recognizeText(bitmap)
-                                val lower = recognized.lowercase()
-                                val matched = blockedWords.firstOrNull { lower.contains(it.lowercase()) }
+                                val lower = normalizeKeywordText(recognized)
+                                val matched = blockedWords.firstOrNull { lower.contains(normalizeKeywordText(it)) }
                                 if (matched != null) {
                                     val actionAt = System.currentTimeMillis()
                                     val signature = "$pkg:${matched.lowercase()}"
