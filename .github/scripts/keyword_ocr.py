@@ -62,10 +62,10 @@ anchor = '''        if (blockedWords.isNotEmpty()) {
             requestKeywordOcr(blockedWords, pkg)
         }
 '''
-replacement = anchor + '''        if (blockedWords.isNotEmpty()) {
-            requestKeywordOcr(blockedWords, pkg)
-        }
-'''
+replacement = anchor.replace(
+    "if (blockedWords.isNotEmpty()) {",
+    "if (pkg != packageName && blockedWords.isNotEmpty()) {",
+)
 if "requestKeywordOcr(blockedWords, pkg)" not in s:
     if anchor not in s:
         raise SystemExit("Existing keyword matching block not found")
