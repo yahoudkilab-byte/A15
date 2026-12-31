@@ -93,6 +93,13 @@ jobs:
           set -euo pipefail
           python3 .github/scripts/convert_apps_screen.py
 
+      # Apply the daily free-usage credit limit and break reward
+      - name: Update free usage credits
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/update_free_credits.py
+
       # Prevent Apps screen crash when the wheel has too little room for its normal rings
       - name: Fix Apps wheel geometry for compact screens
         shell: bash
