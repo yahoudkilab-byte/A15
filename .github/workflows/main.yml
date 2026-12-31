@@ -91,7 +91,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          SETTINGS=$(find . -type f \\( -name settings.gradle.kts -o -name settings.gradle \\) -not -path "*/.git/*" -print -quit)
+          SETTINGS=$(find . -type f -name settings.gradle.kts -not -path "*/.git/*" -print -quit)
           DIR=$(dirname "$SETTINGS")
           FILE="$DIR/app/src/main/java/com/agon/app/ui/components/Wheels.kt"
           python3 .github/scripts/fix_apps_wheel.py "$FILE"
