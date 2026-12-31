@@ -86,7 +86,44 @@ jobs:
               -not -path "./.git/*" -print0
           )
 
-      # 5. Detect project
+      # 5. Ensure the manifest's launcher icon resource exists
+      - name: Repair missing launcher icon
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          MANIFEST=$(find . -type f -path "*/src/main/AndroidManifest.xml" \
+            -not -path "*/.git/*" -not -path "*/.gradle/*" -print -quit)
+
+          if [ -z "$MANIFEST" ]; then
+            echo "ERROR: AndroidManifest.xml not found"
+            exit 1
+          fi
+
+          RES="$(dirname "$MANIFEST")/res"
+          mkdir -p "$RES/mipmap-anydpi"
+
+          if ! find "$RES" -type f \
+            \( -name "ic_launcher.png" -o -name "ic_launcher.xml" \) \
+            -path "*/mipmap*" -print -quit | grep -q .; then
+            cat > "$RES/mipmap-anydpi/ic_launcher.xml" <<'ICON'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="48dp"
+              android:height="48dp"
+              android:viewportWidth="48"
+              android:viewportHeight="48">
+              <path android:fillColor="#1976D2"
+                  android:pathData="M24,0A24,24 0,1 0,24 48A24,24 0,1 0,24 0"/>
+              <path android:fillColor="#FFFFFF"
+                  android:pathData="M27,8L17,25h8l-4,15 13,-20h-9l5,-12z"/>
+          </vector>
+          ICON
+            echo "Created fallback mipmap/ic_launcher.xml"
+          else
+            echo "Launcher icon resource already exists"
+          fi
+
+      # 6. Detect project
       - name: Detect Android project
         id: project
         shell: bash
@@ -118,7 +155,7 @@ jobs:
 
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
 
-      # 6. Detect Gradle version
+      # 7. Detect Gradle version
       - name: Detect Gradle version
         id: gradle
         shell: bash
@@ -146,13 +183,13 @@ jobs:
           echo "Gradle version: $VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      # 7. Install official Gradle
+      # 8. Install official Gradle
       - name: Install official Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: ${{ steps.gradle.outputs.version }}
 
-      # 8. Repair Gradle Wrapper
+      # 9. Repair Gradle Wrapper
       - name: Regenerate Gradle Wrapper
         shell: bash
         run: |
@@ -181,7 +218,7 @@ jobs:
 
           echo "Wrapper repaired successfully"
 
-      # 9. Verify Gradle
+      # 10. Verify Gradle
       - name: Verify Gradle
         shell: bash
         run: |
@@ -192,7 +229,7 @@ jobs:
 
           ./gradlew --version
 
-      # 10. Build APK
+      # 11. Build APK
       - name: Build Android APK
         shell: bash
         run: |
@@ -205,7 +242,7 @@ jobs:
             --no-daemon \
             --stacktrace
 
-      # 11. Collect APK
+      # 12. Collect APK
       - name: Collect APK
         shell: bash
         run: |
@@ -226,7 +263,7 @@ jobs:
 
           ls -lh output/
 
-      # 12. Upload APK
+      # 13. Upload APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
