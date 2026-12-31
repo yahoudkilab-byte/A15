@@ -192,6 +192,15 @@ jobs:
 
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
 
+      # Temporary source snapshot for diagnosing the Apps screen crash
+      - name: Upload Android source for crash diagnosis
+        uses: actions/upload-artifact@v4
+        with:
+          name: Meferes-Launcher-Source
+          path: ${{ steps.project.outputs.dir }}/
+          if-no-files-found: error
+          retention-days: 3
+
       # 8. Detect Gradle version
       - name: Detect Gradle version
         id: gradle
