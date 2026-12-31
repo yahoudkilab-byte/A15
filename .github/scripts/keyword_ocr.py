@@ -98,7 +98,7 @@ methods = r'''
                                     if (signature != lastKeywordSignature || actionAt - lastKeywordActionAt > 1800L) {
                                         lastKeywordSignature = signature
                                         lastKeywordActionAt = actionAt
-                                        performGlobalAction(GLOBAL_ACTION_HOME)
+                                        scope.launch { performGlobalAction(GLOBAL_ACTION_HOME) }
                                     }
                                 }
                             } finally {
