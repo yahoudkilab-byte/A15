@@ -186,7 +186,7 @@ s = s.replace(marker, helper, 1)
 # Remove the old wheel-only MiniOption composable, including its parameter tail.
 mini = s.find("(icon: ImageVector")
 if mini >= 0:
-    s = s[:mini] + "\\n"
+    s = s[:mini]
 src.write_text(s, encoding="utf-8")
 
 t = strings.read_text(encoding="utf-8")
