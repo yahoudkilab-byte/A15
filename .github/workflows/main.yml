@@ -86,7 +86,44 @@ jobs:
               -not -path "./.git/*" -print0
           )
 
-      # 5. Ensure the manifest's launcher icon resource exists
+      # 5. Restore missing wallpaper drawable resources referenced by Kotlin
+      - name: Repair missing wallpaper resources
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          MANIFEST=$(find . -type f -path "*/src/main/AndroidManifest.xml" \
+            -not -path "*/.git/*" -not -path "*/.gradle/*" -print -quit)
+          if [ -z "$MANIFEST" ]; then
+            echo "ERROR: AndroidManifest.xml not found"
+            exit 1
+          fi
+
+          RES="$(dirname "$MANIFEST")/res"
+          mkdir -p "$RES/drawable"
+
+          create_wallpaper() {
+            NAME="$1"
+            COLOR="$2"
+            cat > "$RES/drawable/$NAME.xml" <<ICON
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="400dp"
+              android:height="800dp"
+              android:viewportWidth="400"
+              android:viewportHeight="800">
+              <path android:fillColor="$COLOR"
+                  android:pathData="M0,0h400v800h-400z"/>
+          </vector>
+          ICON
+          }
+
+          create_wallpaper wall_aurora "#263B68"
+          create_wallpaper wall_dunes "#B98254"
+          create_wallpaper wall_emerald "#164B43"
+
+          echo "Wallpaper drawable resources are ready"
+
+      # 6. Ensure the manifest's launcher icon resource exists
       - name: Repair missing launcher icon
         shell: bash
         run: |
@@ -123,7 +160,7 @@ jobs:
             echo "Launcher icon resource already exists"
           fi
 
-      # 6. Detect project
+      # 7. Detect project
       - name: Detect Android project
         id: project
         shell: bash
@@ -155,7 +192,7 @@ jobs:
 
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
 
-      # 7. Detect Gradle version
+      # 8. Detect Gradle version
       - name: Detect Gradle version
         id: gradle
         shell: bash
@@ -183,13 +220,13 @@ jobs:
           echo "Gradle version: $VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      # 8. Install official Gradle
+      # 9. Install official Gradle
       - name: Install official Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: ${{ steps.gradle.outputs.version }}
 
-      # 9. Repair Gradle Wrapper
+      # 10. Repair Gradle Wrapper
       - name: Regenerate Gradle Wrapper
         shell: bash
         run: |
@@ -218,7 +255,7 @@ jobs:
 
           echo "Wrapper repaired successfully"
 
-      # 10. Verify Gradle
+      # 11. Verify Gradle
       - name: Verify Gradle
         shell: bash
         run: |
@@ -229,7 +266,7 @@ jobs:
 
           ./gradlew --version
 
-      # 11. Build APK
+      # 12. Build APK
       - name: Build Android APK
         shell: bash
         run: |
@@ -242,7 +279,7 @@ jobs:
             --no-daemon \
             --stacktrace
 
-      # 12. Collect APK
+      # 13. Collect APK
       - name: Collect APK
         shell: bash
         run: |
@@ -263,7 +300,7 @@ jobs:
 
           ls -lh output/
 
-      # 13. Upload APK
+      # 14. Upload APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
