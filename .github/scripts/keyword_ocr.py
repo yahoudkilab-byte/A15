@@ -171,19 +171,15 @@ elif foreground_replacement not in s:
     raise SystemExit("Foreground package patch anchor not found")
 
 # Ignore OCR results if the foreground window changed or is the launcher itself.
-ocr_match_anchor = '''                                val recognized = recognizeText(bitmap)
-                                val lower = recognized.lowercase()
-'''
-ocr_match_replacement = '''                                val currentPackage = rootInActiveWindow?.packageName?.toString()
+ocr_line = "val recognized = recognizeText(bitmap)"
+ocr_guard = """val currentPackage = rootInActiveWindow?.packageName?.toString()
                                 if (currentPackage == packageName ||
                                     (currentPackage != null && currentPackage != pkg)) return@launch
-                                val recognized = recognizeText(bitmap)
-                                val lower = recognized.lowercase()
-'''
-if ocr_match_anchor in s:
-    s = s.replace(ocr_match_anchor, ocr_match_replacement, 1)
-elif ocr_match_replacement not in s:
-    raise SystemExit("OCR callback guard anchor not found")
+                                val recognized = recognizeText(bitmap)"""
+if ocr_guard not in s:
+    if ocr_line not in s:
+        raise SystemExit("OCR recognition line not found")
+    s = s.replace(ocr_line, ocr_guard, 1)
 
 if "private fun requestKeywordOcr" not in s:
     anchor = "    override fun onInterrupt() {\n"
