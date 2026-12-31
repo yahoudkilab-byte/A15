@@ -90,6 +90,41 @@ jobs:
         shell: bash
         run: python3 .github/scripts/keyword_ocr.py
 
+      - name: Remove adult content and keyword blocking from Settings UI
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          files = list(Path('.').rglob('SettingsScreen.kt'))
+          if not files:
+              raise SystemExit('SettingsScreen.kt not found')
+          p = files[0]
+          s = p.read_text(encoding='utf-8')
+
+          adult_start = s.find('                    Text(s.t("adult_block"),')
+          uninstall_start = s.find('                    Text(s.t("uninstall_protection"),')
+          if adult_start >= 0 and uninstall_start > adult_start:
+              row_start = s.rfind('            Row(verticalAlignment = Alignment.CenterVertically) {', 0, adult_start)
+              uninstall_row = s.rfind('            Row(verticalAlignment = Alignment.CenterVertically) {', 0, uninstall_start)
+              if row_start < 0 or uninstall_row <= row_start:
+                  raise SystemExit('Could not locate Adult Content settings row')
+              s = s[:row_start] + s[uninstall_row:]
+
+          keyword_start = s.find('        SectionCard("حظر الكلمات"')
+          if keyword_start >= 0:
+              section_start = s.rfind('        Spacer(Modifier.height(14.dp))', 0, keyword_start)
+              next_section = s.find('        Spacer(Modifier.height(14.dp))\n        SectionCard(', keyword_start)
+              if section_start < 0 or next_section < 0:
+                  raise SystemExit('Could not locate keyword blocking settings section')
+              s = s[:section_start] + s[next_section:]
+
+          if 'Text(s.t("adult_block")' in s or 'SectionCard("حظر الكلمات"' in s:
+              raise SystemExit('Settings UI removal verification failed')
+          p.write_text(s, encoding='utf-8')
+          print('Removed Adult Content and keyword blocking sections from Settings.')
+          PY
+
       - name: Convert Apps screen to normal app list
         shell: bash
         run: python3 .github/scripts/convert_apps_screen.py
