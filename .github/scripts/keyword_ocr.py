@@ -46,7 +46,7 @@ if "lastOcrRequestAt" not in s:
 anchor = '''        if (blockedWords.isNotEmpty()) {
             val visibleText = try { collectText(rootInActiveWindow, 0) } catch (_: Exception) { "" }
             val lowerText = normalizeKeywordText(visibleText)
-            val matched = blockedWords.firstOrNull { normalizeKeywordText(lowerText).contains(normalizeKeywordText(it)) }
+            val matched = blockedWords.firstOrNull { lowerText.contains(normalizeKeywordText(it)) }
             if (matched != null) {
                 val keywordNow = System.currentTimeMillis()
                 val signature = "$pkg:${matched.lowercase()}"
@@ -57,6 +57,9 @@ anchor = '''        if (blockedWords.isNotEmpty()) {
                 }
                 return
             }
+        }
+        if (blockedWords.isNotEmpty()) {
+            requestKeywordOcr(blockedWords, pkg)
         }
 '''
 replacement = anchor + '''        if (blockedWords.isNotEmpty()) {
@@ -77,8 +80,8 @@ methods = r'''
         scope.launch {
             while (isActive) {
                 try {
-                    val words = MeferesApp.instance.settings.value.blockedWords
-                        .split("\\n").map { it.trim() }.filter { it.isNotBlank() }
+                    val words = app.settings.value.blockedWords
+                        .split("\n").map { it.trim() }.filter { it.isNotBlank() }
                     val activePackage = rootInActiveWindow?.packageName?.toString()
                     if (words.isNotEmpty() && !activePackage.isNullOrBlank() && activePackage != packageName) {
                         requestKeywordOcr(words, activePackage)
