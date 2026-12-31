@@ -154,6 +154,37 @@ methods = r'''
         }
     }
 '''
+# Use the actual foreground window package, not the keyboard package from the event.
+# When the user types in Meferes settings, the IME may emit the event while the
+# launcher is still the active window. Never scan or OCR the launcher's own UI.
+foreground_patch = '''        val pkg = event.packageName?.toString() ?: return
+        if (pkg == packageName) return
+'''
+foreground_replacement = '''        val eventPkg = event.packageName?.toString() ?: return
+        val activeRoot = rootInActiveWindow
+        val pkg = activeRoot?.packageName?.toString() ?: eventPkg
+        if (pkg == packageName) return
+'''
+if foreground_patch in s:
+    s = s.replace(foreground_patch, foreground_replacement, 1)
+elif foreground_replacement not in s:
+    raise SystemExit("Foreground package patch anchor not found")
+
+# Ignore OCR results if the foreground window changed or is the launcher itself.
+ocr_match_anchor = '''                                val recognized = recognizeText(bitmap)
+                                val lower = recognized.lowercase()
+'''
+ocr_match_replacement = '''                                val currentPackage = rootInActiveWindow?.packageName?.toString()
+                                if (currentPackage == packageName ||
+                                    (currentPackage != null && currentPackage != pkg)) return@launch
+                                val recognized = recognizeText(bitmap)
+                                val lower = recognized.lowercase()
+'''
+if ocr_match_anchor in s:
+    s = s.replace(ocr_match_anchor, ocr_match_replacement, 1)
+elif ocr_match_replacement not in s:
+    raise SystemExit("OCR callback guard anchor not found")
+
 if "private fun requestKeywordOcr" not in s:
     anchor = "    override fun onInterrupt() {\n"
     if anchor not in s:
