@@ -147,18 +147,18 @@ jobs:
               'import android.app.role.RoleManager',
               'import androidx.compose.ui.platform.LocalContext',
           ]
-          anchor = 'package com.agon.app.ui.screens\\n'
+          anchor = 'package com.agon.app.ui.screens\n'
           if anchor not in s:
               raise SystemExit('Package declaration not found')
           for imp in imports:
               if imp not in s:
-                  s = s.replace(anchor, anchor + '\\n' + imp, 1)
-          anchor = '    val s = LocalStrings.current\\n'
+                  s = s.replace(anchor, anchor + '\n' + imp, 1)
+          anchor = '    val s = LocalStrings.current\n'
           if anchor not in s:
               raise SystemExit('SettingsScreen state anchor not found')
           if 'val context = LocalContext.current' not in s:
-              s = s.replace(anchor, anchor + '    val context = LocalContext.current\\n', 1)
-          card = '        ) {\\n            perms.forEach { p ->'
+              s = s.replace(anchor, anchor + '    val context = LocalContext.current\n', 1)
+          card = '        ) {\n            perms.forEach { p ->'
           ui = '''        ) {
                     val roleManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         context.getSystemService(RoleManager::class.java)
