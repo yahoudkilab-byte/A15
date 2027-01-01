@@ -100,10 +100,13 @@ methods = r'''
                         } ?: return
                         ocrScope.launch {
                             try {
-                                val currentPackage = rootInActiveWindow?.packageName?.toString()
-                                if (currentPackage == packageName ||
-                                    (currentPackage != null && currentPackage != pkg)) return@launch
+                                // A screenshot is asynchronous: discard it unless the same
+                                // foreground app is still visible before and after OCR.
+                                val packageBeforeOcr = rootInActiveWindow?.packageName?.toString()
+                                if (packageBeforeOcr != pkg || packageBeforeOcr == packageName) return@launch
                                 val recognized = recognizeText(bitmap)
+                                val packageAfterOcr = rootInActiveWindow?.packageName?.toString()
+                                if (packageAfterOcr != pkg || packageAfterOcr == packageName) return@launch
                                 val lower = recognized.lowercase()
                                 val matched = blockedWords.firstOrNull { lower.contains(it.lowercase()) }
                                 if (matched != null) {
@@ -164,8 +167,9 @@ foreground_patch = '''        val pkg = event.packageName?.toString() ?: return
         if (pkg == packageName) return
 '''
 foreground_replacement = '''        val eventPkg = event.packageName?.toString() ?: return
-        val activeRoot = rootInActiveWindow
-        val pkg = activeRoot?.packageName?.toString() ?: eventPkg
+        // Ignore IME/keyboard events when Android cannot identify the active app.
+        val activeRoot = rootInActiveWindow ?: return
+        val pkg = activeRoot.packageName?.toString() ?: return
         if (pkg == packageName) return
 '''
 if foreground_patch in s:
