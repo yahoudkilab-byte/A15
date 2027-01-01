@@ -1,6 +1,6 @@
 
 name: Meferes Coins Android APK
-# Default launcher option patch verified
+# OCR stale screenshot protection patch verified
 # OCR patch order fix; keyword guard and OCR now both use BACK
 
 on:
