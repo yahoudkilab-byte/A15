@@ -178,20 +178,28 @@ jobs:
                             )
                         }
                         TextButton(onClick = {
-                            val homeSettings = Intent(Settings.ACTION_HOME_SETTINGS)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            val launchIntents = mutableListOf<Intent>()
                             try {
                                 val rm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                                     context.getSystemService(RoleManager::class.java)
                                 } else null
-                                val request = rm?.takeIf {
-                                    it.isRoleAvailable(RoleManager.ROLE_HOME) &&
-                                        !it.isRoleHeld(RoleManager.ROLE_HOME)
-                                }?.createRequestRoleIntent(RoleManager.ROLE_HOME)
-                                context.startActivity(request ?: homeSettings)
+                                if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) &&
+                                    !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
+                                    launchIntents.add(rm.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                                }
                             } catch (_: Exception) {
-                                // Some Android skins do not expose the HOME role request.
-                                context.startActivity(homeSettings)
+                                // Fall back to Android's default-app settings below.
+                            }
+                            launchIntents.add(Intent(Settings.ACTION_HOME_SETTINGS))
+                            launchIntents.add(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+                            for (launchIntent in launchIntents) {
+                                try {
+                                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    context.startActivity(launchIntent)
+                                    break
+                                } catch (_: Exception) {
+                                    // Try the next system settings screen supported by this device.
+                                }
                             }
                         }) {
                             Text(if (isDefaultLauncher) "Selected" else "Set")
