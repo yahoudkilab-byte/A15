@@ -130,6 +130,75 @@ jobs:
           print('Removed Adult Content and keyword blocking from Settings UI.')
           PY
 
+      - name: Add default launcher option in Permissions settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = next(Path('.').rglob('SettingsScreen.kt'), None)
+          if p is None:
+              raise SystemExit('SettingsScreen.kt not found')
+          s = p.read_text(encoding='utf-8')
+          imports = [
+              'import android.content.Intent',
+              'import android.os.Build',
+              'import android.provider.Settings',
+              'import android.app.role.RoleManager',
+              'import androidx.compose.ui.platform.LocalContext',
+          ]
+          anchor = 'package com.agon.app.ui.screens\\n'
+          if anchor not in s:
+              raise SystemExit('Package declaration not found')
+          for imp in imports:
+              if imp not in s:
+                  s = s.replace(anchor, anchor + '\\n' + imp, 1)
+          anchor = '    val s = LocalStrings.current\\n'
+          if anchor not in s:
+              raise SystemExit('SettingsScreen state anchor not found')
+          if 'val context = LocalContext.current' not in s:
+              s = s.replace(anchor, anchor + '    val context = LocalContext.current\\n', 1)
+          card = '        ) {\\n            perms.forEach { p ->'
+          ui = '''        ) {
+                    val roleManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        context.getSystemService(RoleManager::class.java)
+                    } else null
+                    val isDefaultLauncher = roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Set as default launcher", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                if (isDefaultLauncher) "This is the default launcher" else "Choose Meferes as your home app",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        TextButton(onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                val rm = context.getSystemService(RoleManager::class.java)
+                                if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
+                                    context.startActivity(rm.createRequestRoleIntent(RoleManager.ROLE_HOME))
+                                }
+                            } else {
+                                context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                            }
+                        }) {
+                            Text(if (isDefaultLauncher) "Selected" else "Set")
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    perms.forEach { p ->'''
+          if 'Set as default launcher' not in s:
+              if card not in s:
+                  raise SystemExit('Permissions card insertion point not found')
+              s = s.replace(card, ui, 1)
+          p.write_text(s, encoding='utf-8')
+          print('Added default launcher option to Permissions settings.')
+          PY
+
       - name: Convert Apps screen to normal app list
         shell: bash
         run: python3 .github/scripts/convert_apps_screen.py
