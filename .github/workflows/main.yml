@@ -178,13 +178,20 @@ jobs:
                             )
                         }
                         TextButton(onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                val rm = context.getSystemService(RoleManager::class.java)
-                                if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
-                                    context.startActivity(rm.createRequestRoleIntent(RoleManager.ROLE_HOME))
-                                }
-                            } else {
-                                context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+                            val homeSettings = Intent(Settings.ACTION_HOME_SETTINGS)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            try {
+                                val rm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    context.getSystemService(RoleManager::class.java)
+                                } else null
+                                val request = rm?.takeIf {
+                                    it.isRoleAvailable(RoleManager.ROLE_HOME) &&
+                                        !it.isRoleHeld(RoleManager.ROLE_HOME)
+                                }?.createRequestRoleIntent(RoleManager.ROLE_HOME)
+                                context.startActivity(request ?: homeSettings)
+                            } catch (_: Exception) {
+                                // Some Android skins do not expose the HOME role request.
+                                context.startActivity(homeSettings)
                             }
                         }) {
                             Text(if (isDefaultLauncher) "Selected" else "Set")
